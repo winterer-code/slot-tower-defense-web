@@ -3,7 +3,7 @@
 플레이: https://winterer-code.github.io/slot-tower-defense-web/
 
 ## 구성
-- `index.html`: Unity 기본 템플릿 대신 쓰는 모바일용 페이지 (전체 화면 캔버스, "터치해서 시작" 시 전체 화면 + 가로 고정, 세로일 때 "가로로 돌려주세요" 안내).
+- `index.html`: Unity 기본 템플릿 대신 쓰는 모바일용 페이지 (전체 화면 캔버스, "터치해서 시작" 시 전체 화면 + 가로 고정, 폰을 세로로 들어도 화면을 90도 돌려 항상 가로로 표시, 터치 좌표도 보정).
 - `Build/game.*`: Unity 빌드 파일. Brotli(.br) 압축을 풀어서 넣어 둠 (GitHub Pages는 .br에 필요한 헤더를 안 붙여 줌).
 
 ## 새 빌드 올리는 법

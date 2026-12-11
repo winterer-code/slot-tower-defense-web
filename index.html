@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#000000">
   <title>슬롯 타워 디펜스</title>
   <meta property="og:title" content="슬롯 타워 디펜스">
-  <meta property="og:description" content="폰 브라우저에서 바로 플레이! 가로로 돌려서 즐겨주세요.">
+  <meta property="og:description" content="폰 브라우저에서 바로 플레이!">
   <link rel="shortcut icon" href="TemplateData/favicon.ico">
   <!--
     이 파일은 Unity 기본 템플릿 대신 쓰는 직접 만든 페이지입니다.
@@ -25,13 +25,11 @@
       font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
       color: #fff;
     }
-    #unity-canvas {
-      position: fixed; inset: 0;
-      width: 100vw; height: 100vh; height: 100dvh;
-      display: block; background: #1a1f2b; outline: none;
-    }
+    /* 게임 전체를 담는 무대. 폰을 세로로 들면 JS가 90도 돌려서 항상 가로로 보여줌 */
+    #stage { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; transform-origin: 0 0; overflow: hidden; }
+    #unity-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #1a1f2b; outline: none; }
     .layer {
-      position: fixed; inset: 0; display: flex; flex-direction: column;
+      position: absolute; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 18px;
       text-align: center; padding: 24px; box-sizing: border-box;
     }
@@ -48,19 +46,12 @@
       box-shadow: 0 6px 0 #a35400; cursor: pointer;
     }
     #start p { margin: 0; font-size: 15px; opacity: .75; }
-    #rotate { background: #11151f; z-index: 30; display: none; }
-    #rotate svg { width: 96px; height: 96px; animation: tilt 1.8s ease-in-out infinite; }
-    #rotate strong { font-size: 24px; }
-    #rotate span { font-size: 15px; opacity: .7; }
-    @keyframes tilt { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-    @media (prefers-reduced-motion: reduce) { #rotate svg { animation: none; transform: rotate(-90deg); } }
-    /* 터치 기기에서 세로로 들고 있으면 안내 화면 */
-    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     #error { z-index: 40; display: none; background: #2b0d0d; }
     #error pre { white-space: pre-wrap; font-size: 13px; max-width: 90vw; opacity: .8; }
   </style>
 </head>
 <body>
+  <div id="stage">
   <canvas id="unity-canvas" tabindex="-1"></canvas>
 
   <div id="loading" class="layer">
@@ -71,21 +62,14 @@
 
   <div id="start" class="layer">
     <button type="button">터치해서 시작</button>
-    <p>전체 화면, 가로 모드로 시작해요</p>
-  </div>
-
-  <div id="rotate" class="layer">
-    <svg viewBox="0 0 64 64" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="20" y="6" width="24" height="52" rx="4"/><line x1="29" y1="51" x2="35" y2="51"/>
-    </svg>
-    <strong>가로로 돌려주세요</strong>
-    <span>이 게임은 가로 화면에서 플레이해요<br>(화면 회전 잠금이 켜져 있다면 꺼주세요)</span>
+    <p>폰을 가로로 돌려서 플레이해 주세요</p>
   </div>
 
   <div id="error" class="layer">
     <strong>게임을 불러오지 못했어요</strong>
     <pre></pre>
     <span>새로고침해 보세요. 계속 안 되면 다른 브라우저(크롬, 사파리)로 열어주세요.</span>
+  </div>
   </div>
 
   <script>
@@ -118,11 +102,46 @@
       } catch (e) {}
     }
 
-    // 주소창이 나타나고 사라질 때 캔버스 크기 맞추기
+    // ---- 항상 가로 화면 ----
+    // 세로로 들고 있으면 무대를 시계 방향 90도 돌려서 가로로 보여주고,
+    // 돌린 만큼 터치/마우스 좌표도 되돌려서 Unity가 정확한 위치를 받게 함.
+    const stage = document.getElementById("stage");
+    let rotated = false, VW = 0, VH = 0;
     function fit() {
-      const h = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
-      canvas.style.height = h + "px";
-      canvas.style.width = window.innerWidth + "px";
+      VW = window.innerWidth;
+      VH = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+      rotated = isMobile && VH > VW;
+      if (rotated) {
+        stage.style.width = VH + "px"; stage.style.height = VW + "px";
+        stage.style.transform = "translateX(" + VW + "px) rotate(90deg)";
+      } else {
+        stage.style.width = VW + "px"; stage.style.height = VH + "px";
+        stage.style.transform = "none";
+      }
+    }
+    // 화면 좌표(sx, sy) -> 돌린 무대 안 좌표: gx = sy, gy = VW - sx
+    function patchXY(proto, xn, yn) {
+      try {
+        const dx = Object.getOwnPropertyDescriptor(proto, xn), dy = Object.getOwnPropertyDescriptor(proto, yn);
+        if (!dx || !dy || !dx.get || !dy.get) return;
+        Object.defineProperty(proto, xn, { configurable: true, enumerable: true,
+          get() { return rotated ? dy.get.call(this) : dx.get.call(this); } });
+        Object.defineProperty(proto, yn, { configurable: true, enumerable: true,
+          get() { return rotated ? VW - dx.get.call(this) : dy.get.call(this); } });
+      } catch (e) {}
+    }
+    if (isMobile) {
+      for (const P of [window.MouseEvent && MouseEvent.prototype, window.Touch && Touch.prototype]) {
+        if (!P) continue;
+        patchXY(P, "clientX", "clientY");
+        patchXY(P, "pageX", "pageY");
+      }
+      const origRect = canvas.getBoundingClientRect.bind(canvas);
+      canvas.getBoundingClientRect = function () {
+        if (!rotated) return origRect();
+        const w = VH, h = VW;
+        return { x: 0, y: 0, left: 0, top: 0, right: w, bottom: h, width: w, height: h, toJSON() { return this; } };
+      };
     }
     window.addEventListener("resize", fit);
     window.addEventListener("orientationchange", () => setTimeout(fit, 250));
