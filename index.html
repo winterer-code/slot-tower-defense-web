@@ -148,6 +148,18 @@
     if (window.visualViewport) window.visualViewport.addEventListener("resize", fit);
     fit();
 
+    // 카카오톡 등 안드로이드 웹뷰에서 터치할 때 "SuspendError: trying to suspend without
+    // WebAssembly.promising"로 멈추는 문제 방지: 브라우저의 JSPI 기능을 숨겨서
+    // Unity가 JSPI 없는 브라우저(사파리, 파이어폭스)와 같은 방식으로 돌게 함.
+    try {
+      for (const k of ["promising", "Suspending"]) {
+        if (k in WebAssembly) {
+          try { delete WebAssembly[k]; } catch (e) {}
+          if (k in WebAssembly) Object.defineProperty(WebAssembly, k, { value: undefined, configurable: true, writable: true });
+        }
+      }
+    } catch (e) {}
+
     const buildUrl = "Build";
     const config = {
       arguments: [],
